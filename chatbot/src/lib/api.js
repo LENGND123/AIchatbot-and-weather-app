@@ -1,3 +1,5 @@
+import { historyToken } from './historyIdentity.js';
+
 // Central API helper.
 // In development, Vite proxies "/api" to http://localhost:3001 (see vite.config.js).
 // For a deployed frontend, set VITE_API_URL (e.g. https://your-backend.onrender.com).
@@ -9,6 +11,10 @@ export function apiUrl(path) {
 
 export async function apiFetch(path, { method = 'GET', body, signal, headers = {} } = {}) {
   const options = { method, signal, headers: { ...headers } };
+
+  if (path === '/api/history' || path.startsWith('/api/history/')) {
+    options.headers['X-Weather-Client'] = historyToken();
+  }
 
   if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json';
