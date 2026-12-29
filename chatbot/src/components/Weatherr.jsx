@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { readWeatherHistory, rememberWeatherSearch, syncWeatherHistory } from '../lib/weatherHistory.js';
 import { apiFetch } from '../lib/api.js';
 import { loadSettings } from '../lib/storage.js';
 
@@ -37,6 +38,13 @@ const Weatherr = () => {
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [history, setHistory] = useState(readWeatherHistory);
+
+  useEffect(() => {
+    let active = true;
+    syncWeatherHistory().then(entries => { if (active) setHistory(entries); });
+    return () => { active = false; };
+  }, []);
 
   const fetchWeather = async (cityName) => {
     const query = String(cityName ?? city).trim();
@@ -52,6 +60,8 @@ const Weatherr = () => {
     try {
       const data = await apiFetch(`/api/weather?city=${encodeURIComponent(query)}`);
       setWeather(data);
+      setHistory(rememberWeatherSearch(query));
+      syncWeatherHistory().then(setHistory);
     } catch (err) {
       setError(err.message || 'Failed to fetch weather data. Please try again.');
       setWeather(null);
@@ -170,6 +180,24 @@ const Weatherr = () => {
           </div>
         </div>
       )}
+      <div className="weather-history">
+        <h3 className="panel-title">Weather history</h3>
+        {history.length === 0 ? (
+          <p className="muted small">Your searched cities will appear here.</p>
+        ) : (
+          <ul className="history-list">
+            {history.map(entry => (
+              <li key={entry.eventId} className="history-item">
+                <button type="button" className="history-text" disabled={loading} onClick={() => {
+                  setCity(entry.city);
+                  fetchWeather(entry.city);
+                }}>{entry.city}</button>
+                {entry.pending && <span className="muted small">Local</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 };
