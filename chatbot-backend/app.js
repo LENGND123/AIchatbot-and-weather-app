@@ -59,10 +59,17 @@ app.post('/api/chat', async (req, res) => {
       return res.status(503).json({ error: 'Gemini is not configured on the server.' });
     }
     const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const result = await genAI.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt
-    });
+    let result;
+    try {
+      result = await genAI.models.generateContent({ model: GEMINI_MODEL, contents: prompt });
+    } catch (error) {
+      // Retry transient service failures once with a lighter text model.
+      const status = Number(error?.status || error?.code);
+      const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+      if (status !== 503 || fallbackModel === GEMINI_MODEL) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 500));
+      result = await genAI.models.generateContent({ model: fallbackModel, contents: prompt });
+    }
     const text = result.text?.trim();
     if (!text) {
       return res.status(502).json({ error: 'Gemini returned an empty response.' });
@@ -84,6 +91,9 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
+    if (Number(error?.status || error?.code) === 503) {
+      return res.status(503).json({ error: 'Gemini is temporarily unavailable. Please try again shortly.' });
+    }
     if (error?.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(message)) {
       return res.status(429).json({ error: 'Gemini quota exceeded. Check your API quota or try again later.' });
     }
