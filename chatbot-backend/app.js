@@ -147,6 +147,7 @@ app.get('/api/weather', async (req, res) => {
 // Weather history belongs to a browser possessing its random private token.
 // Store only a hash of the token in MongoDB.
 function weatherOwner(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   const token = req.get('X-Weather-Client') || '';
   if (!/^[a-f0-9]{64}$/.test(token)) {
     return res.status(400).json({ error: 'Invalid history token.' });
