@@ -1,0 +1,10 @@
+{
+  "name": "ai-chatbot-weather-app",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "build": "npm run build --prefix chatbot",
+    "test": "npm test --prefix chatbot-backend"
+  }
+}
