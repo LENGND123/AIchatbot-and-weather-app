@@ -155,7 +155,7 @@ function weatherOwner(req, res, next) {
   next();
 }
 
-app.get('/api/weather/history', weatherOwner, requireDatabase, async (req, res) => {
+app.get('/api/weather-history', weatherOwner, requireDatabase, async (req, res) => {
   try {
     const entries = await WeatherHistory.find({ ownerHash: req.weatherOwnerHash })
       .sort({ createdAt: -1 }).limit(30).select('eventId city createdAt -_id').lean();
@@ -165,7 +165,7 @@ app.get('/api/weather/history', weatherOwner, requireDatabase, async (req, res) 
   }
 });
 
-app.post('/api/weather/history', weatherOwner, requireDatabase, async (req, res) => {
+app.post('/api/weather-history', weatherOwner, requireDatabase, async (req, res) => {
   const city = typeof req.body?.city === 'string' ? req.body.city.trim() : '';
   const eventId = typeof req.body?.eventId === 'string' ? req.body.eventId : '';
   if (!city || city.length > 80 || !/^[a-f0-9]{32}$/.test(eventId)) {
