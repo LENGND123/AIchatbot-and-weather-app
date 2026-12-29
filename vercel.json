@@ -1,0 +1,8 @@
+{
+  "installCommand": "npm ci --prefix chatbot-backend && npm ci --prefix chatbot",
+  "buildCommand": "npm run build --prefix chatbot",
+  "outputDirectory": "chatbot/dist",
+  "rewrites": [
+    { "source": "/((?!api/|assets/|favicon.svg).*)", "destination": "/index.html" }
+  ]
+}
