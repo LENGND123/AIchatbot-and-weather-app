@@ -21,7 +21,9 @@ export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     throw new Error(
-      'Cannot reach the server. Make sure the backend is running on http://localhost:3001.'
+      import.meta.env.DEV
+        ? 'Cannot reach the backend. Start it on port 3001.'
+        : 'Cannot reach the API. Check the deployment configuration.'
     );
   }
 
