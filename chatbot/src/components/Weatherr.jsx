@@ -141,7 +141,12 @@ const Weatherr = () => {
                 {weather.city}
                 {weather.country ? `, ${weather.country}` : ''}
               </h3>
-              <p className="weather-desc">{weather.weather}</p>
+              <p className="weather-desc">
+                {weather.weather}
+                {weather.source === 'Open-Meteo' && (
+                  <> · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></>
+                )}
+              </p>
             </div>
             <div className="weather-temp">
               {formatNumber(weather.temperature)}
