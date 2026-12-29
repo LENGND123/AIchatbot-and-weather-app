@@ -1,23 +1,12 @@
 import { apiFetch } from './api.js';
+import { historyToken } from './historyIdentity.js';
 
-const TOKEN_KEY = 'weather_history_token_v1';
 const HISTORY_KEY = 'weather_history_entries_v1';
-let memoryToken;
 let memoryEntries = [];
 let syncQueue = Promise.resolve();
 
 function randomHex(bytes) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), n => n.toString(16).padStart(2, '0')).join('');
-}
-
-function token() {
-  if (memoryToken) return memoryToken;
-  try { memoryToken = localStorage.getItem(TOKEN_KEY); } catch { /* storage unavailable */ }
-  if (!/^[a-f0-9]{64}$/.test(memoryToken || '')) {
-    memoryToken = randomHex(32);
-    try { localStorage.setItem(TOKEN_KEY, memoryToken); } catch { /* session only */ }
-  }
-  return memoryToken;
 }
 
 export function readWeatherHistory() {
@@ -41,7 +30,7 @@ export function rememberWeatherSearch(city) {
 
 async function sync() {
   try {
-    const headers = { 'X-Weather-Client': token() };
+    const headers = { 'X-Weather-Client': historyToken() };
     await apiFetch('/api/weather-history', { headers });
     for (const entry of readWeatherHistory().filter(e => e.pending)) {
       const saved = await apiFetch('/api/weather-history', { method: 'POST', headers, body: { city: entry.city, eventId: entry.eventId } });
