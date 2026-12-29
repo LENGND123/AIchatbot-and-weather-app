@@ -42,13 +42,13 @@ export function rememberWeatherSearch(city) {
 async function sync() {
   try {
     const headers = { 'X-Weather-Client': token() };
-    await apiFetch('/api/weather/history', { headers });
+    await apiFetch('/api/weather-history', { headers });
     for (const entry of readWeatherHistory().filter(e => e.pending)) {
-      const saved = await apiFetch('/api/weather/history', { method: 'POST', headers, body: { city: entry.city, eventId: entry.eventId } });
+      const saved = await apiFetch('/api/weather-history', { method: 'POST', headers, body: { city: entry.city, eventId: entry.eventId } });
       const current = readWeatherHistory();
       writeHistory(current.map(e => e.eventId === entry.eventId ? { ...saved, pending: false } : e));
     }
-    const latest = await apiFetch('/api/weather/history', { headers });
+    const latest = await apiFetch('/api/weather-history', { headers });
     const pending = readWeatherHistory().filter(e => e.pending);
     const merged = new Map([...(Array.isArray(latest) ? latest : []), ...pending].map(e => [e.eventId, e]));
     return writeHistory([...merged.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
