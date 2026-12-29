@@ -123,3 +123,13 @@ If you already pushed real keys, revoke the old ones in the respective dashboard
 
 - Gemini 1.5 models (`gemini-1.5-flash`) were shut down in September 2025 — the backend now uses the official `@google/genai` SDK with a current model (`gemini-3.8-flash` by default, configurable via `GEMINI_MODEL`).
 - Chat messages are rendered as plain text, not HTML, to prevent XSS.
+
+## Deploy on Vercel
+
+Import this repository into Vercel with the **root directory** set to the repository root. The included vercel.json builds the frontend and routes API requests to the serverless function.
+
+In Project Settings → Environment Variables, set GEMINI_API_KEY and WEATHER_API_KEY on the server. Set MONGO_URI for profile and history storage. Optionally set GEMINI_MODEL to a model available to your key. Keep these values out of Git and redeploy after changing them. Leave VITE_API_URL unset for the single-project deployment. If using a separate backend, set it to that backend's public URL before building.
+
+For local development, copy chatbot-backend/.env.example to chatbot-backend/.env and fill in real values. Install dependencies in each folder, then run npm run dev in each folder. Test the API at /api/health. Chat can run without MongoDB or weather credentials. Those features require their respective settings.
+
+Run npm test from the root to check API validation and missing-configuration responses. Run npm run build to check the frontend after installing both folders' dependencies.
