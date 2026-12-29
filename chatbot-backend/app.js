@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import User from './models/User.js';
 import History from './models/History.js';
+import { getMeteoWeather } from './weather-meteo.js';
 
 dotenv.config({ quiet: true });
 
@@ -104,40 +105,40 @@ app.post('/api/chat', async (req, res) => {
 // === Weather Route ===
 app.get('/api/weather', async (req, res) => {
   const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
-  if (!city) {
-    return res.status(400).json({ error: 'City name is required.' });
+  if (!city || city.length > 80) {
+    return res.status(400).json({ error: 'Enter a city name of up to 80 characters.' });
+  }
+
+  if (process.env.WEATHER_API_KEY) {
+    try {
+      const { data } = await axios.get('https://api.openweathermap.org/data/2.5/weather', {
+        params: { q: city, appid: process.env.WEATHER_API_KEY, units: 'metric' },
+        timeout: 4000
+      });
+      return res.json({
+        city: data.name,
+        country: data.sys?.country ?? '',
+        temperature: data.main.temp,
+        feelsLike: data.main.feels_like,
+        humidity: data.main.humidity,
+        windSpeed: data.wind?.speed ?? null,
+        weather: data.weather?.[0]?.description ?? '',
+        icon: data.weather?.[0]?.icon ?? '',
+        source: 'OpenWeather'
+      });
+    } catch (error) {
+      // Invalid keys, unavailable service and unmatched cities can use the fallback.
+      console.warn('OpenWeather unavailable', { status: error.response?.status ?? 'network' });
+    }
   }
 
   try {
-    if (!process.env.WEATHER_API_KEY) {
-      return res.status(503).json({ error: 'Weather is not configured on the server.' });
-    }
-    const { data } = await axios.get('https://api.openweathermap.org/data/2.5/weather', {
-      params: {
-        q: city,
-        appid: process.env.WEATHER_API_KEY,
-        units: 'metric'
-      },
-      timeout: 10000
-    });
-
-    res.json({
-      city: data.name,
-      country: data.sys?.country ?? '',
-      temperature: data.main.temp,
-      feelsLike: data.main.feels_like,
-      humidity: data.main.humidity,
-      windSpeed: data.wind?.speed ?? null,
-      weather: data.weather?.[0]?.description ?? '',
-      icon: data.weather?.[0]?.icon ?? ''
-    });
-  } catch (error) {
-    const status = error.response?.status;
-    if (status === 404) {
-      return res.status(404).json({ error: `City "${city}" not found.` });
-    }
-    console.error('❌ Weather API error:', status || error?.message || error);
-    res.status(502).json({ error: 'Failed to fetch weather data. Please try again.' });
+    const weather = await getMeteoWeather(city);
+    if (!weather) return res.status(404).json({ error: `City "${city}" not found.` });
+    return res.json(weather);
+  } catch {
+    console.error('Open-Meteo request failed');
+    return res.status(502).json({ error: 'Weather is temporarily unavailable. Please try again.' });
   }
 });
 
