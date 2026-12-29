@@ -1,4 +1,6 @@
 import express from 'express';
+import { createHash } from 'node:crypto';
+import WeatherHistory from './models/WeatherHistory.js';
 import cors from 'cors';
 import axios from 'axios';
 import mongoose from 'mongoose';
@@ -139,6 +141,45 @@ app.get('/api/weather', async (req, res) => {
   } catch {
     console.error('Open-Meteo request failed');
     return res.status(502).json({ error: 'Weather is temporarily unavailable. Please try again.' });
+  }
+});
+
+// Weather history belongs to a browser possessing its random private token.
+// Store only a hash of the token in MongoDB.
+function weatherOwner(req, res, next) {
+  const token = req.get('X-Weather-Client') || '';
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    return res.status(400).json({ error: 'Invalid history token.' });
+  }
+  req.weatherOwnerHash = createHash('sha256').update(token).digest('hex');
+  next();
+}
+
+app.get('/api/weather/history', weatherOwner, requireDatabase, async (req, res) => {
+  try {
+    const entries = await WeatherHistory.find({ ownerHash: req.weatherOwnerHash })
+      .sort({ createdAt: -1 }).limit(30).select('eventId city createdAt -_id').lean();
+    res.set('Cache-Control', 'no-store').json(entries);
+  } catch {
+    res.status(503).json({ error: 'Could not load weather history.' });
+  }
+});
+
+app.post('/api/weather/history', weatherOwner, requireDatabase, async (req, res) => {
+  const city = typeof req.body?.city === 'string' ? req.body.city.trim() : '';
+  const eventId = typeof req.body?.eventId === 'string' ? req.body.eventId : '';
+  if (!city || city.length > 80 || !/^[a-f0-9]{32}$/.test(eventId)) {
+    return res.status(400).json({ error: 'Invalid history entry.' });
+  }
+  try {
+    const entry = await WeatherHistory.findOneAndUpdate(
+      { ownerHash: req.weatherOwnerHash, eventId },
+      { $setOnInsert: { city, eventId, ownerHash: req.weatherOwnerHash } },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    ).select('eventId city createdAt -_id').lean();
+    res.set('Cache-Control', 'no-store').json(entry);
+  } catch {
+    res.status(503).json({ error: 'Could not save weather history.' });
   }
 });
 
