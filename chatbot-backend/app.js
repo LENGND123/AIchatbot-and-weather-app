@@ -185,6 +185,7 @@ app.post('/api/weather-history', weatherOwner, requireDatabase, async (req, res)
 
 // === Database-backed routes ===
 app.use(['/api/users', '/api/history'], requireDatabase);
+app.use('/api/history', weatherOwner);
 
 // === User Routes ===
 app.post('/api/users', async (req, res) => {
@@ -213,14 +214,8 @@ app.post('/api/users', async (req, res) => {
   }
 });
 
-app.get('/api/users', async (req, res) => {
-  try {
-    const users = await User.find().sort({ createdAt: -1 });
-    res.json(users);
-  } catch (err) {
-    res.status(500).json({ error: 'Could not load users.' });
-  }
-});
+// Profiles are never listed publicly.
+app.get('/api/users', (req, res) => res.status(403).json({ error: 'User listing is unavailable.' }));
 
 // === History Routes ===
 app.post('/api/history', async (req, res) => {
@@ -229,7 +224,7 @@ app.post('/api/history', async (req, res) => {
     if (!message) {
       return res.status(400).json({ error: 'Message is required.' });
     }
-    const newHistory = new History({ message });
+    const newHistory = new History({ message, ownerHash: req.weatherOwnerHash });
     await newHistory.save();
     res.status(201).json({ message: 'History saved', history: newHistory });
   } catch (err) {
@@ -240,7 +235,7 @@ app.post('/api/history', async (req, res) => {
 
 app.get('/api/history', async (req, res) => {
   try {
-    const history = await History.find().sort({ createdAt: -1 }).limit(100);
+    const history = await History.find({ ownerHash: req.weatherOwnerHash }).sort({ createdAt: -1 }).limit(100);
     res.json(history);
   } catch (err) {
     console.error('❌ History load error:', err.message);
@@ -254,7 +249,7 @@ app.delete('/api/history/:id', async (req, res) => {
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({ error: 'Invalid history id.' });
     }
-    const deleted = await History.findByIdAndDelete(id);
+    const deleted = await History.findOneAndDelete({ _id: id, ownerHash: req.weatherOwnerHash });
     if (!deleted) {
       return res.status(404).json({ error: 'History item not found.' });
     }
@@ -267,7 +262,7 @@ app.delete('/api/history/:id', async (req, res) => {
 
 app.delete('/api/history', async (req, res) => {
   try {
-    await History.deleteMany({});
+    await History.deleteMany({ ownerHash: req.weatherOwnerHash });
     res.json({ message: 'History cleared' });
   } catch (err) {
     console.error('❌ History clear error:', err.message);
