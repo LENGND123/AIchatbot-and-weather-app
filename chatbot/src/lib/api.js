@@ -7,8 +7,8 @@ export function apiUrl(path) {
   return `${API_BASE}${path}`;
 }
 
-export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
-  const options = { method, signal, headers: {} };
+export async function apiFetch(path, { method = 'GET', body, signal, headers = {} } = {}) {
+  const options = { method, signal, headers: { ...headers } };
 
   if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json';
